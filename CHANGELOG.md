@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Fixed
 
 - The readme's payment example, which called a method that is not static, and the coupon contracts missing from its table.
+- A Stripe payment in a currency with no decimals, such as JPY, was recorded on the order at a hundredth of its value. The customer was charged the right amount.
 
 ## [0.2.1] - 2026-11-25
 

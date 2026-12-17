@@ -76,6 +76,30 @@ class StripeGatewayTest extends TestCase
         $this->assertEquals(10000, $result->transactions[0]->amount);
     }
 
+    public function test_records_the_order_total_for_a_currency_with_no_decimals(): void
+    {
+        $this->paymentIntents->allows('retrieve')->with('pi_yen')->andReturn(
+            PaymentIntent::constructFrom(['id' => 'pi_yen', 'amount' => 1500, 'currency' => 'jpy', 'status' => 'requires_capture'])
+        );
+        $this->paymentIntents->expects('capture')->with('pi_yen')->once()->andReturn(
+            PaymentIntent::constructFrom([
+                'id' => 'pi_yen',
+                'amount' => 1500,
+                'currency' => 'jpy',
+                'status' => 'succeeded',
+                'cancellation_reason' => null,
+            ])
+        );
+
+        $order = $this->gateway->processOrder(new ProcessOrderRequest(
+            order: $this->createOrder(total: 150000, currency: 'JPY'),
+            gatewayName: 'stripe',
+            gatewayPaymentNonce: 'pi_yen',
+        ));
+
+        $this->assertSame(150000, $order->transactions[0]->amount);
+    }
+
     public function test_refuses_to_capture_an_intent_raised_for_a_smaller_amount()
     {
         $this->paymentIntents->allows()->retrieve('pi_cheap')->andReturn(
