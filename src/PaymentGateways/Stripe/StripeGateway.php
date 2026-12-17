@@ -25,7 +25,7 @@ class StripeGateway implements PaymentGateway
 
     const ZERO_DECIMAL_CURRENCIES = [
         'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF',
-        'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND',
+        'KRW', 'MGA', 'PYG', 'RWF', 'VND',
         'VUV', 'XAF', 'XOF', 'XPF'
     ];
 
@@ -205,7 +205,7 @@ class StripeGateway implements PaymentGateway
     protected function amount(): int
     {
         if ($this->hasNoDecimals($this->basketManager->currency())) {
-            return $this->basketManager->total() / 100;
+            return intdiv($this->basketManager->total(), 100);
         }
         return $this->basketManager->total();
     }

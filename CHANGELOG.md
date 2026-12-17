@@ -8,7 +8,8 @@ All notable changes to this project are documented in this file. The format foll
 
 - The readme's payment example, which called a method that is not static, and the coupon contracts missing from its table.
 - A Stripe payment in a currency with no decimals, such as JPY, was recorded on the order at a hundredth of its value. The customer was charged the right amount.
-- The built-in basket and coupon stages were added again each time a pipeline was created, so each basket change in the same process did more work than the last. Stages added with `register()` run first, as before.
+- The built-in basket and coupon stages were added again each time a pipeline was created, so each basket change in the same process did more work than the last. Stages added with `register()` now always run first. One added after a pipeline had been created used to run last.
+- Stripe payments in UGX were taken at a hundredth of the order total. Stripe expects UGX in hundredths, unlike other currencies with no decimals.
 
 ## [0.2.1] - 2026-11-25
 
