@@ -18,13 +18,18 @@ class ValidateCouponPipeline
      */
     protected static array $stages = [];
 
+    /**
+     * @var array<mixed>
+     */
+    protected array $builtInStages;
+
     public function __construct(
        ValidateCouponDates $validateCouponDates,
        ValidateEligibleProducts $validateEligibleProducts,
        ValidateMinimumSpend $validateMinimumSpend,
     )
     {
-        self::register(...func_get_args());
+        $this->builtInStages = func_get_args();
     }
 
     /**
@@ -32,7 +37,7 @@ class ValidateCouponPipeline
      */
     public function handle(Coupon $coupon, Basket $basket, Customer|null $customer = null): void
     {
-        foreach (self::$stages as $stage) {
+        foreach ([...self::$stages, ...$this->builtInStages] as $stage) {
             $stage->handle($coupon, $basket, $customer);
         }
     }

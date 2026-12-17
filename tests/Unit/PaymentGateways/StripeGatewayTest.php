@@ -4,6 +4,7 @@ namespace AltDesign\AltCommerce\Tests\Unit\PaymentGateways;
 
 use AltDesign\AltCommerce\Commerce\Basket\BasketManager;
 use AltDesign\AltCommerce\Commerce\Order\Order;
+use AltDesign\AltCommerce\Commerce\Payment\GenerateAuthTokenRequest;
 use AltDesign\AltCommerce\Commerce\Payment\ProcessOrderRequest;
 use AltDesign\AltCommerce\Enum\OrderStatus;
 use AltDesign\AltCommerce\Enum\TransactionStatus;
@@ -32,20 +33,50 @@ class StripeGatewayTest extends TestCase
     use MockeryPHPUnitIntegration;
 
     protected $paymentIntents;
+    protected $basketManager;
     protected $gateway;
 
     public function setUp(): void
     {
         $this->paymentIntents = Mockery::mock();
 
+        $this->basketManager = Mockery::mock(BasketManager::class);
+
         $client = Mockery::mock(StripeClient::class);
         $client->paymentIntents = $this->paymentIntents;
 
         $this->gateway = new StripeGateway(
             name: 'stripe',
-            basketManager: Mockery::mock(BasketManager::class),
+            basketManager: $this->basketManager,
             client: $client,
         );
+    }
+
+    #[DataProvider('amountsSentToStripe')]
+    public function test_sends_the_basket_total_in_the_units_stripe_expects(string $currency, int $total, int $expectedAmount): void
+    {
+        $this->basketManager->allows(['currency' => $currency, 'total' => $total]);
+
+        $sentAmount = null;
+        $this->paymentIntents->expects('create')->andReturnUsing(function (array $payload) use (&$sentAmount) {
+            $sentAmount = $payload['amount'];
+
+            return new PaymentIntent('pi_new');
+        });
+
+        $this->gateway->createPaymentNonceAuthToken(new GenerateAuthTokenRequest());
+
+        $this->assertSame($expectedAmount, $sentAmount);
+    }
+
+    public static function amountsSentToStripe(): array
+    {
+        return [
+            'two decimals' => ['GBP', 1050, 1050],
+            'no decimals' => ['JPY', 150000, 1500],
+            'no decimals, part of a unit' => ['JPY', 150050, 1500],
+            'no decimals, but Stripe expects two' => ['UGX', 5000000, 5000000],
+        ];
     }
 
     public function test_captures_when_the_intent_matches_the_order()
@@ -74,6 +105,30 @@ class StripeGatewayTest extends TestCase
 
         $this->assertCount(1, $result->transactions);
         $this->assertEquals(10000, $result->transactions[0]->amount);
+    }
+
+    public function test_records_the_order_total_for_a_currency_with_no_decimals(): void
+    {
+        $this->paymentIntents->allows('retrieve')->with('pi_yen')->andReturn(
+            PaymentIntent::constructFrom(['id' => 'pi_yen', 'amount' => 1500, 'currency' => 'jpy', 'status' => 'requires_capture'])
+        );
+        $this->paymentIntents->expects('capture')->with('pi_yen')->once()->andReturn(
+            PaymentIntent::constructFrom([
+                'id' => 'pi_yen',
+                'amount' => 1500,
+                'currency' => 'jpy',
+                'status' => 'succeeded',
+                'cancellation_reason' => null,
+            ])
+        );
+
+        $order = $this->gateway->processOrder(new ProcessOrderRequest(
+            order: $this->createOrder(total: 150000, currency: 'JPY'),
+            gatewayName: 'stripe',
+            gatewayPaymentNonce: 'pi_yen',
+        ));
+
+        $this->assertSame(150000, $order->transactions[0]->amount);
     }
 
     public function test_refuses_to_capture_an_intent_raised_for_a_smaller_amount()

@@ -25,7 +25,7 @@ class StripeGateway implements PaymentGateway
 
     const ZERO_DECIMAL_CURRENCIES = [
         'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF',
-        'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND',
+        'KRW', 'MGA', 'PYG', 'RWF', 'VND',
         'VUV', 'XAF', 'XOF', 'XPF'
     ];
 
@@ -44,7 +44,7 @@ class StripeGateway implements PaymentGateway
 
         $paymentIntent = $this->capture($request->gatewayPaymentNonce);
 
-        $transactionAmount = in_array($paymentIntent->currency, self::ZERO_DECIMAL_CURRENCIES) ?
+        $transactionAmount = $this->hasNoDecimals($paymentIntent->currency) ?
             $paymentIntent->amount * 100 :
             $paymentIntent->amount;
 
@@ -158,7 +158,7 @@ class StripeGateway implements PaymentGateway
      */
     protected function orderAmount(Order $order): int
     {
-        return in_array($order->currency, self::ZERO_DECIMAL_CURRENCIES) ?
+        return $this->hasNoDecimals($order->currency) ?
             intdiv($order->total, 100) :
             $order->total;
     }
@@ -204,9 +204,14 @@ class StripeGateway implements PaymentGateway
 
     protected function amount(): int
     {
-        if (in_array($this->basketManager->currency(), self::ZERO_DECIMAL_CURRENCIES)) {
-            return $this->basketManager->total() / 100;
+        if ($this->hasNoDecimals($this->basketManager->currency())) {
+            return intdiv($this->basketManager->total(), 100);
         }
         return $this->basketManager->total();
+    }
+
+    protected function hasNoDecimals(string $currency): bool
+    {
+        return in_array(strtoupper($currency), self::ZERO_DECIMAL_CURRENCIES, true);
     }
 }

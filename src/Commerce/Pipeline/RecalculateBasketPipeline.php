@@ -18,6 +18,11 @@ class RecalculateBasketPipeline
      */
     protected static array $stages = [];
 
+    /**
+     * @var array<mixed>
+     */
+    protected array $builtInStages;
+
     public function __construct(
         protected ClearDiscounts                   $clearDiscounts,
         protected ValidateCoupons                  $validateCoupons,
@@ -28,12 +33,12 @@ class RecalculateBasketPipeline
         protected CalculateTotals                  $calculateTotals,
     )
     {
-        self::register(...func_get_args());
+        $this->builtInStages = func_get_args();
     }
 
     public function handle(Basket $basket): void
     {
-        foreach (self::$stages as $stage) {
+        foreach ([...self::$stages, ...$this->builtInStages] as $stage) {
             $stage->handle($basket);
         }
     }

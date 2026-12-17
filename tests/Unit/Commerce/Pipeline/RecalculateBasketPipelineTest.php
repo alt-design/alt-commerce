@@ -2,6 +2,7 @@
 
 namespace AltDesign\AltCommerce\Tests\Unit\Commerce\Pipeline;
 
+use AltDesign\AltCommerce\Commerce\Basket\Basket;
 use AltDesign\AltCommerce\Commerce\Basket\CouponItem;
 use AltDesign\AltCommerce\Commerce\Basket\DiscountItem;
 use AltDesign\AltCommerce\Commerce\Pipeline\RecalculateBasket\CalculateLineItemSubtotals;
@@ -62,11 +63,16 @@ class RecalculateBasketPipelineTest extends TestCase
         $this->productRepository->allows()->find('product-1')->andReturns($this->product1);
         $this->productRepository->allows()->find('product-2')->andReturns($this->product2);
 
+        $this->pipeline = $this->createPipeline(new ClearDiscounts());
+    }
+
+    protected function createPipeline(ClearDiscounts $clearDiscounts): RecalculateBasketPipeline
+    {
         $validateCouponPipeline = Mockery::mock(ValidateCouponPipeline::class);
         $validateCouponPipeline->allows('handle');
 
-        $this->pipeline = new RecalculateBasketPipeline(
-            clearDiscounts: new ClearDiscounts(),
+        return new RecalculateBasketPipeline(
+            clearDiscounts: $clearDiscounts,
             validateCoupons: new ValidateCoupons(
                 validateCouponPipeline: $validateCouponPipeline,
             ),
@@ -76,7 +82,24 @@ class RecalculateBasketPipelineTest extends TestCase
             calculateTaxItems: new CalculateTaxItems(new Service()),
             calculateTotals: new CalculateTotals(),
         );
+    }
 
+    public function test_each_built_in_stage_runs_once_however_many_pipelines_have_been_created(): void
+    {
+        $clearDiscounts = new class extends ClearDiscounts
+        {
+            public int $runs = 0;
+
+            public function handle(Basket $basket): void
+            {
+                $this->runs++;
+            }
+        };
+
+        $this->createPipeline($clearDiscounts);
+        $this->createPipeline($clearDiscounts)->handle($this->basket);
+
+        $this->assertSame(1, $clearDiscounts->runs);
     }
 
     public function test_basic_product_with_no_tax_rules(): void
